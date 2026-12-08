@@ -305,7 +305,7 @@ function renderTx(box,list,editable){
   const dt={};list.forEach(e=>{const k=dayName(e.t);dt[k]=(dt[k]||0)+e.usd});
   list.forEach(e=>{const dn=dayName(e.t);if(dn!==cur){h+=`<div class="day"><span>${dn}</span><span>${fU(dt[dn])}</span></div>`;cur=dn}
     const c=CATS[e.cat],id=editable?idOf(e):null,lb=e.parts.filter(p=>p.c==='LBP');
-    h+=`<div class="tx">${icon(e.cat)}<div><div class="n">${esc(e.note||'Purchase')}</div><div class="m">${id?`<button class="chip" style="background:${c.c}1c;color:${c.c}" data-c="${id}" aria-label="Change category">${c.n}</button>`:`<span>${c.n}</span>`}<span>${hm(e.t)}</span>${e.worth===false?'<span>· regretted</span>':''}</div></div><div class="amt">−${fU(e.usd)}${lb.length?`<small>${lb.map(p=>fL(p.v)).join(' + ')}</small>`:''}${id?`<button class="del" data-d="${id}">Delete</button>`:''}</div></div>`});
+    h+=`<div class="tx">${icon(e.cat)}<div><div class="n">${esc(e.note||'Purchase')}</div><div class="m">${id?`<button class="chip" style="background:${c.c}1c;color:${c.c}" data-c="${id}" aria-label="Change category">${c.n}</button>`:`<span>${c.n}</span>`}<span>· ${hm(e.t)}</span>${e.worth===false?'<span>· regretted</span>':''}</div></div><div class="amt">−${fU(e.usd)}${lb.length?`<small>${lb.map(p=>fL(p.v)).join(' + ')}</small>`:''}${id?`<button class="del" data-d="${id}">Delete</button>`:''}</div></div>`});
   box.innerHTML=h;
 }
 function showIns(){const el=$('ins');
