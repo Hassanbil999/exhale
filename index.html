@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="theme-color" content="#16121c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Exhale">
+<title>Exhale</title>
+<meta name="claude:search" content="A calm, minimal personal spending log where you type one line like '5 coffee' and each purchase becomes a softly glowing shape in a slowly breathing cluster over a dusk sky. It understands dollars and Lebanese lira, sorts spending by itself, and shows one quiet insight at a time. Also called an expense tracker, money diary or spending journal.">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, hushed: a place you drop one line into, never a dashboard
+   IDEA a night sky you exhale into; each purchase is a small light that drifts up and settles
+   PICTURE full-screen living cluster of lights grouped by colour, sky weather = how heavy the week is
+   COLOUR fixed dusk world: aubergine ink #16121c, soft light #f3ede6, warm pastel lights per kind of spending
+   TYPE Manrope, light weights for calm, one big figure
+   LAYOUT one screen: total top, sky fills the middle, one insight line, input pinned to the bottom */
+:root{color-scheme:dark;--bg:#16121c;--ink:#f3ede6;--dim:rgba(243,237,230,.58);--faint:rgba(243,237,230,.14);--panel:rgba(30,24,38,.92);--acc:#ffc59e}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow:hidden;font-weight:400}
+#sky{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
+.app{position:fixed;inset:0;display:grid;grid-template-rows:auto 1fr auto;pointer-events:none;padding:max(14px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+.app>*{pointer-events:auto}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.brand{font-weight:300;font-size:15px;letter-spacing:.01em;color:var(--dim);display:flex;gap:10px;align-items:center}
+.brand b{font-weight:500;color:var(--ink)}
+.total{text-align:right}
+.total .usd{font-size:clamp(34px,9vw,52px);font-weight:300;line-height:1.05;letter-spacing:-.03em;white-space:nowrap}
+.total .lbp{font-size:13px;color:var(--dim);white-space:nowrap}
+.total .mon{font-size:13px;color:var(--dim)}
+.mid{pointer-events:none;position:relative}
+.foot{display:grid;gap:10px;max-width:640px;width:100%;margin:0 auto}
+.insight{min-height:24px;font-size:16px;font-weight:300;color:var(--ink);background:none;border:0;text-align:left;padding:6px 2px;cursor:pointer;font-family:inherit;transition:opacity .5s}
+.insight small{color:var(--dim);font-size:13px;margin-left:6px}
+.card{background:var(--panel);border:1px solid var(--faint);border-radius:18px;padding:14px 16px;display:grid;gap:10px;animation:rise .5s ease}
+.card p{margin:0;font-weight:300}.card p b{font-weight:500}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{font:inherit;font-size:15px;color:var(--ink);background:var(--faint);border:1px solid transparent;border-radius:999px;padding:10px 16px;min-height:44px;cursor:pointer}
+.btn:hover{border-color:var(--dim)}.btn:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn.pri{background:var(--ink);color:var(--bg);font-weight:500}
+.btn.ghost{background:none;color:var(--dim)}
+.bar{display:flex;align-items:center;gap:8px;background:rgba(243,237,230,.07);border:1px solid var(--faint);border-radius:22px;padding:6px 6px 6px 18px}
+#q{flex:1;background:none;border:0;color:var(--ink);font:inherit;font-size:17px;padding:10px 0;outline:none}
+#q::placeholder{color:var(--dim);font-weight:300}
+.go{width:44px;height:44px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);font-size:20px;cursor:pointer;flex:none}
+.toast{font-size:14px;color:var(--dim);min-height:20px;padding:0 4px;transition:opacity .6s}
+.menu{width:44px;height:44px;border-radius:50%;border:1px solid var(--faint);background:none;color:var(--ink);cursor:pointer;display:grid;place-items:center;flex:none}
+.tip{position:fixed;pointer-events:none;background:var(--panel);border:1px solid var(--faint);border-radius:12px;padding:8px 12px;font-size:14px;transform:translate(-50%,-120%);opacity:0;transition:opacity .3s;white-space:nowrap}
+.sheet{position:fixed;inset:0;background:rgba(10,8,14,.55);display:none;z-index:5}
+.sheet.on{display:block}
+.pane{position:absolute;left:0;right:0;bottom:0;max-height:86%;overflow:auto;background:#1e1826;border-radius:24px 24px 0 0;padding:20px max(18px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));animation:rise .35s ease}
+.pane>div{max-width:640px;margin:0 auto}
+.pane h2{font-size:22px;font-weight:500;margin:22px 0 8px;letter-spacing:-.01em}
+.pane h2:first-child{margin-top:0}
+.ent{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--faint)}
+.ent .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ent .a{white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
+.ent .a small{display:block;color:var(--dim);font-size:13px}
+.chip{font:inherit;font-size:13px;border:0;border-radius:999px;padding:4px 10px;cursor:pointer;color:#1b1420;margin-left:8px}
+.x{background:none;border:0;color:var(--dim);font-size:20px;width:36px;height:36px;cursor:pointer}
+.day{font-size:13px;color:var(--dim);margin-top:14px}
+.muted{color:var(--dim);font-size:14px;font-weight:300}
+.field{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.field input,textarea{font:inherit;font-size:16px;background:rgba(243,237,230,.07);color:var(--ink);border:1px solid var(--faint);border-radius:12px;padding:10px 12px}
+textarea{width:100%;min-height:90px}
+.help{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;font-size:15px}
+.help code{font-family:inherit;color:var(--acc);white-space:nowrap}
+.note{font-size:13px;color:var(--dim);text-align:center}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.card,.pane{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="sky" aria-label="Your month as a cluster of lights, one per purchase, grouped by kind"></canvas>
+<div class="tip" id="tip"></div>
+<div class="app">
+  <header>
+    <div class="brand"><button class="menu" id="open" aria-label="Open your month">
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 6h12M3 12h8"/></svg></button><span><b>Exhale</b></span></div>
+    <div class="total"><div class="usd" id="tUsd">$0</div><div class="lbp" id="tLbp"></div><div class="mon" id="tMon"></div></div>
+  </header>
+  <div class="mid"></div>
+  <div class="foot">
+    <div id="inst"></div>
+    <div id="cards"></div>
+    <button class="insight" id="ins" aria-live="polite"></button>
+    <div class="toast" id="toast"></div>
+    <form class="bar" id="f" autocomplete="off">
+      <input id="q" enterkeyhint="done" placeholder="5 coffee · 300k manoushe · want 80 shoes" aria-label="What did you spend?">
+      <button class="go" aria-label="Add">↑</button>
+    </form>
+  </div>
+</div>
+<div class="sheet" id="sheet"><div class="pane"><div id="paneIn"></div></div></div>
+
+<script>
+{
+// ---------- categories ----------
+const CATS={
+ food:{n:'Food',c:'#ffb27a',w:'manoushe man2oushe mna2ish mnaeesh mankoushe shawarma shawerma falafel kaak ka3ke coffee ahwe 2ahwe ahweh nescafe cafe latte espresso starbucks restaurant resto pizza burger lunch dinner breakfast snack sandwich toters delivery sushi chicken djej crepe kebab tawouk fries dessert ice cream knefe kanafeh juice 3asir water mai chips chocolate donut bakery croissant'},
+ groceries:{n:'Groceries',c:'#f6d365',w:'spinneys carrefour grocery groceries dekkene dekkeneh supermarket market bread khebez veggies vegetables fruits fruit milk eggs bayd meat lahme cheese jebne rice oil coco charcuterie bou khalil fahed hypermarket'},
+ transport:{n:'Transport',c:'#7ec8e3',w:'taxi service servees servis uber bolt yalla benzine benzin gas fuel petrol bus van parking park car mechanic tire tyres toll valet'},
+ home:{n:'Home',c:'#b39cff',w:'ishtirak eshtirak generator moteur motor mazout edl electricity kahraba water rent ijar internet idm wifi ogero cable dish gas canister ghaz cleaning repair furniture laundry'},
+ phone:{n:'Phone',c:'#6fe3c6',w:'alfa touch recharge credit phone mobile line data bundle'},
+ health:{n:'Health',c:'#ff8fa3',w:'pharmacy pharmacie doctor dr meds medicine dawa dentist hospital clinic lab test vitamins gym'},
+ fun:{n:'Fun',c:'#ff9de2',w:'cinema movie netflix spotify game games bar drinks beer wine argileh argile nargile shisha club party concert ticket outing playstation steam anghami youtube'},
+ shopping:{n:'Shopping',c:'#a8e36f',w:'clothes shoes shirt tshirt jeans pants dress jacket hoodie amazon shein aliexpress zara h&m bag watch perfume makeup skincare haircut barber salon electronics charger headphones'},
+ money:{n:'Transfers',c:'#d4cbe0',w:'omt whish transfer bank fee fees atm loan debt'},
+ learning:{n:'Learning',c:'#ffe08a',w:'uni university tuition book books course class udemy printing print stationery notebook'},
+ gifts:{n:'Gifts',c:'#ff6f61',w:'gift gifts present birthday wedding donation charity'},
+ other:{n:'Other',c:'#e8e0d5',w:''}
+};
+const CK=Object.keys(CATS);
+const KW={};CK.forEach(k=>CATS[k].w.split(' ').filter(Boolean).forEach(w=>KW[w]=k));
+const ESSENTIAL=new Set(['groceries','home','phone','health','transport','money','learning']);
+const THINGS=[[1100,'a new iPhone'],[350,'a flight to Istanbul'],[120,'a weekend in the mountains'],[45,'a nice dinner out'],[12,'a cinema night']];
+
+// ---------- state ----------
+const LS='exhale.v1';
+let S={entries:{},wants:{},settings:{rate:89500,learn:{},lastAsk:'',saved:0}};
+try{const s=JSON.parse(localStorage.getItem(LS)||'null');if(s)S={...S,...s,settings:{...S.settings,...(s.settings||{})}}}catch(e){}
+let db=null,col=null;
+const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
+const put=(kind,id,obj)=>{
+  if(kind==='e')S.entries[id]=obj;else if(kind==='w')S.wants[id]=obj;else S.settings=obj;
+  saveLocal();
+  if(col){const did=kind==='s'?'settings':kind+'_'+id;col.doc(did).set(JSON.parse(JSON.stringify(obj))).catch(()=>{})}
+};
+const del=(kind,id)=>{
+  if(kind==='e')delete S.entries[id];else delete S.wants[id];
+  saveLocal();if(col)col.doc(kind+'_'+id).delete().catch(()=>{});
+};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const setS=(k,v)=>{S.settings={...S.settings,[k]:v};put('s',0,S.settings)};
+
+// ---------- helpers ----------
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rate=()=>S.settings.rate||89500;
+const fU=v=>'$'+(v>=100?Math.round(v).toLocaleString('en-US'):v.toFixed(v%1?2:0));
+const fL=v=>{v=Math.round(v);return v>=1e6?(v/1e6).toFixed(v%1e6?2:0).replace(/\.?0+$/,'')+'m LBP':v>=1000?Math.round(v/1000).toLocaleString('en-US')+'k LBP':v+' LBP'};
+const DAY=864e5;
+const mkey=t=>{const d=new Date(t);return d.getFullYear()*12+d.getMonth()};
+const sod=t=>{const d=new Date(t);d.setHours(0,0,0,0);return+d};
+const todayKey=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const WD=['Sundays','Mondays','Tuesdays','Wednesdays','Thursdays','Fridays','Saturdays'];
+const norm=s=>s.toLowerCase().replace(/[^a-z0-9&؀-ۿ ]/g,' ').replace(/\s+/g,' ').trim();
+
+const classify=note=>{
+  const n=norm(note);if(!n)return'other';
+  if(S.settings.learn[n])return S.settings.learn[n];
+  for(const w of n.split(' '))if(S.settings.learn[w])return S.settings.learn[w];
+  for(const w of n.split(' ')){if(KW[w])return KW[w];const s=w.replace(/s$/,'');if(KW[s])return KW[s]}
+  for(const k in KW)if(k.includes(' ')&&n.includes(k))return KW[k];
+  return'other';
+};
+
+// money token -> {c,v}
+const tok=t=>{
+  const m=t.toLowerCase().match(/^(\$|usd)?(\d+(?:[.,]\d+)?)(k|m|\$|usd|l|ll|lbp|lira)?$/);
+  if(!m)return null;let v=parseFloat(m[2].replace(',','.'));const suf=m[3]||'';
+  if(suf==='k')return{c:'LBP',v:v*1e3};if(suf==='m')return{c:'LBP',v:v*1e6};
+  if(['l','ll','lbp','lira'].includes(suf))return{c:'LBP',v};
+  if(m[1]||suf==='$'||suf==='usd')return{c:'USD',v};
+  return v>=1000?{c:'LBP',v}:{c:'USD',v};
+};
+const toUsd=(p,r)=>p.c==='USD'?p.v:p.v/(r||rate());
+const parse=txt=>{
+  let words=txt.trim().replace(/\s*\+\s*/g,' + ').split(/\s+/),parts=[],note=[],back=0;
+  if(/^(yesterday|yday|mbere7|mberi7)$/i.test(words[0])){back=1;words=words.slice(1)}
+  for(const w of words){if(w==='+')continue;const p=tok(w);if(p&&!note.length||p&&parts.length===0)parts.push(p);else note.push(w)}
+  return{parts,note:note.join(' '),back};
+};
+
+// ---------- demo ----------
+let demo=null;
+const makeDemo=()=>{
+  const now=Date.now(),list=[['manoushe',150000],['coffee',3],['service',2],['ishtirak',85],['spinneys',42],['shawarma',6],['alfa recharge',12],['coffee',3.5],['netflix',10],['taxi',8],['pharmacy',14],['coffee',3],['argileh',9],['shoes',55],['khebez',60000],['benzine',30],['ka3ke',1.5],['dinner',28],['coffee',4],['internet',25]];
+  const o={};list.forEach(([n,v],i)=>{const p=v>=1000?{c:'LBP',v}:{c:'USD',v};const t=now-i*DAY*0.6-3600e3*i;o['d'+i]={t,note:n,parts:[p],usd:toUsd(p),rate:rate(),cat:classify(n)}});return o;
+};
+const allE=()=>{const e=Object.values(S.entries);if(e.length)return e.sort((a,b)=>a.t-b.t);if(!demo)demo=makeDemo();return Object.values(demo).sort((a,b)=>a.t-b.t)};
+const isDemo=()=>!Object.keys(S.entries).length;
+
+// ---------- analysis ----------
+const sum=a=>a.reduce((s,e)=>s+e.usd,0);
+function insights(){
+  const E=allE(),now=Date.now(),mk=mkey(now),M=E.filter(e=>mkey(e.t)===mk),out=[];
+  const total=sum(M),d=new Date(),dim=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(),day=d.getDate();
+  if(!E.length)return out;
+  if(day>=4&&total>0)out.push([6,`At this pace you'll end ${MON[d.getMonth()]} around ${fU(total/day*dim)}.`]);
+  const L=E.filter(e=>mkey(e.t)===mk-1&&new Date(e.t).getDate()<=day);
+  if(L.length>4&&total>0){const r=total/sum(L);if(r<.85)out.push([7,`Lighter than last month so far, ${Math.round((1-r)*100)}% less.`]);else if(r>1.2)out.push([7,`${Math.round((r-1)*100)}% more than this point last month.`])}
+  const bc={};M.forEach(e=>bc[e.cat]=(bc[e.cat]||0)+e.usd);const top=Object.entries(bc).sort((a,b)=>b[1]-a[1]);
+  if(top.length>1)out.push([5,`${CATS[top[0][0]].n} is ${Math.round(top[0][1]/total*100)}% of this month.`]);
+  if(top.length>1&&bc.home&&bc.food&&bc.home>bc.food)out.push([7,'Home bills cost more than food this month.']);
+  // anomaly: this week vs previous 4 weeks per category
+  const wk=E.filter(e=>e.t>now-7*DAY),prev=E.filter(e=>e.t<=now-7*DAY&&e.t>now-35*DAY);
+  if(prev.length>8){const a={},b={};wk.forEach(e=>a[e.cat]=(a[e.cat]||0)+e.usd);prev.forEach(e=>b[e.cat]=(b[e.cat]||0)+e.usd/4);
+    for(const k in a)if(b[k]>3&&a[k]>b[k]*2.2)out.push([9,`${CATS[k].n} this week is ${(a[k]/b[k]).toFixed(1)}× your usual.`])}
+  const small=M.filter(e=>e.usd<5),ss=sum(small);if(ss>=15&&small.length>=5)out.push([7,`Small things under $5 added up to ${fU(ss)} this month.`,`${small.length} of them`]);
+  const late=M.filter(e=>{const h=new Date(e.t).getHours();return h>=22||h<4}),ls=sum(late);
+  if(total>0&&ls/total>.15)out.push([8,`${Math.round(ls/total*100)}% of your spending happens after 10pm.`]);
+  const D=E.filter(e=>e.t>now-56*DAY);if(D.length>10){const byW=[0,0,0,0,0,0,0];D.forEach(e=>byW[new Date(e.t).getDay()]+=e.usd);
+    const we=(byW[0]+byW[6])/2,wd=(byW[1]+byW[2]+byW[3]+byW[4]+byW[5])/5;if(we>wd*1.5)out.push([6,`Weekend days cost ${(we/wd).toFixed(1)}× your weekdays.`]);
+    const mx=byW.indexOf(Math.max(...byW));out.push([4,`You spend the most on ${WD[mx]}.`])}
+  const lb=M.reduce((s,e)=>s+e.parts.filter(p=>p.c==='LBP').reduce((a,p)=>a+toUsd(p,e.rate),0),0);
+  if(total>0&&lb>0)out.push([3,`${Math.round(lb/total*100)}% of this month was paid in lira.`]);
+  // real-things
+  const span=Math.max(14,(now-E[0].t)/DAY),bk={};E.filter(e=>e.t>now-90*DAY&&!ESSENTIAL.has(e.cat)).forEach(e=>bk[e.cat]=(bk[e.cat]||0)+e.usd);
+  const bt=Object.entries(bk).sort((a,b)=>b[1]-a[1])[0];
+  if(bt){const yr=bt[1]/Math.min(span,90)*365,th=THINGS.find(x=>yr>=x[0]);if(th)out.push([6,`Your ${CATS[bt[0]].n.toLowerCase()} habit is about ${Math.floor(yr/th[0])>1?Math.floor(yr/th[0])+'× ':''}${th[1]} a year.`,`about ${fU(yr)}`])}
+  // coffee special
+  const cof=E.filter(e=>e.t>now-30*DAY&&/coffee|ahwe|latte|espresso|nescafe|starbucks/.test(norm(e.note)));
+  if(cof.length>=4)out.push([5,`Coffee: ${cof.length} cups in 30 days, ${fU(sum(cof))}.`]);
+  // fixed costs
+  const fx=fixed();if(fx.length)out.push([4,`Fixed costs about ${fU(fx.reduce((s,x)=>s+x.usd,0))}/month. The rest is flexible.`,fx.map(x=>x.note).slice(0,3).join(', ')]);
+  // regret map
+  const R=E.filter(e=>e.worth!==undefined);
+  if(R.length>=5){const lateR=R.filter(e=>{const h=new Date(e.t).getHours();return h>=22||h<4});
+    if(lateR.length>=2){const p=lateR.filter(e=>!e.worth).length/lateR.length;if(p>=.5)out.push([10,`You regret ${Math.round(p*100)}% of what you buy after 10pm.`])}
+    const rc={};R.forEach(e=>{rc[e.cat]=rc[e.cat]||[0,0];rc[e.cat][0]++;if(!e.worth)rc[e.cat][1]++});
+    const rs=Object.entries(rc).filter(x=>x[1][0]>=2).sort((a,b)=>b[1][1]/b[1][0]-a[1][1]/a[1][0]);
+    if(rs.length>1){const w=rs[0],g=rs[rs.length-1];if(w[1][1]/w[1][0]>g[1][1]/g[1][0])out.push([9,`${CATS[g[0]].n} rarely disappoints you. ${CATS[w[0]].n} often does.`])}}
+  if(S.settings.saved>0)out.push([8,`Saved by waiting: ${fU(S.settings.saved)}.`]);
+  if(L.length>3&&day>=10){const rsum=sum(E.filter(e=>mkey(e.t)===mk-1));if(rsum>0)out.push([2,`Last month in one line: ${fU(rsum)}.`])}
+  return out.sort((a,b)=>b[0]-a[0]);
+}
+function fixed(){
+  const E=allE(),g={};E.forEach(e=>{const k=norm(e.note);if(!k)return;(g[k]=g[k]||[]).push(e)});
+  const r=[];for(const k in g){const a=g[k],ms=new Set(a.map(e=>mkey(e.t)));if(ms.size<2||a.length>ms.size*1.5)continue;
+    const avg=sum(a)/a.length;if(a.every(e=>Math.abs(e.usd-avg)<=avg*.25))r.push({note:a[0].note,usd:avg})}
+  return r;
+}
+
+// ---------- canvas: sky + breathing cluster ----------
+const cv=$('sky'),cx=cv.getContext('2d'),RM=matchMedia('(prefers-reduced-motion: reduce)');
+let W=0,H=0,DPR=1,nodes=new Map(),anchors={},heavy=0,hTarget=0,clouds=[];
+const resize=()=>{DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;layout()};
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+for(let i=0;i<6;i++)clouds.push({x:rnd(),y:.1+rnd()*.5,s:.6+rnd()*.9,v:.000004+rnd()*.000006});
+function layout(){
+  const E=allE(),mk=mkey(Date.now()),M=E.filter(e=>mkey(e.t)===mk),bc={};
+  M.forEach(e=>bc[e.cat]=(bc[e.cat]||0)+e.usd);
+  const cats=Object.entries(bc).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
+  const ccx=W/2,ccy=H*.47,rx=Math.min(W*.3,300),ry=Math.min(H*.17,190);anchors={};
+  cats.forEach((k,i)=>{if(i===0&&cats.length>2){anchors[k]={x:ccx,y:ccy,t:bc[k]};return}const n=cats.length>2?cats.length-1:cats.length,j=cats.length>2?i-1:i,a=-Math.PI/2+j/n*Math.PI*2+.4;anchors[k]={x:ccx+Math.cos(a)*rx,y:ccy+Math.sin(a)*ry,t:bc[k]}});
+  const sc=Math.max(.65,Math.min(1.2,Math.min(W,H)/520)),keep=new Set();
+  M.forEach(e=>{const id=e.t+e.note;keep.add(id);const r=(5+Math.min(40,Math.sqrt(e.usd)*3.4))*sc;let n=nodes.get(id);
+    if(!n){n={x:ccx+(rnd()-.5)*40,y:H+30,vx:0,vy:-2,r,born:performance.now()};nodes.set(id,n)}n.r=r;n.cat=e.cat;n.e=e});
+  for(const k of nodes.keys())if(!keep.has(k))nodes.delete(k);
+  // weather: last 7 days vs typical week
+  const now=Date.now(),wk=sum(E.filter(e=>e.t>now-7*DAY)),pr=E.filter(e=>e.t<=now-7*DAY&&e.t>now-63*DAY);
+  const avg=pr.length?sum(pr)/8:wk;hTarget=avg>0?Math.max(0,Math.min(1,(wk/avg-.6)/1.2)):.3;
+}
+const mix=(a,b,t)=>{const p=x=>[1,3,5].map(i=>parseInt(x.slice(i,i+2),16));const A=p(a),B=p(b);return`rgb(${A.map((v,i)=>Math.round(v+(B[i]-v)*t)).join(',')})`};
+function frame(ts){
+  heavy+=(hTarget-heavy)*.02;
+  const g=cx.createLinearGradient(0,0,0,H*DPR);
+  g.addColorStop(0,mix('#141a2c','#2b1622',heavy));g.addColorStop(.6,mix('#1d1830','#3a1c26',heavy));g.addColorStop(1,mix('#16121c','#24131a',heavy));
+  cx.setTransform(1,0,0,1,0,0);cx.fillStyle=g;cx.fillRect(0,0,W*DPR,H*DPR);cx.setTransform(DPR,0,0,DPR,0,0);
+  // stars when calm, clouds when heavy
+  const st=1-heavy;if(st>.05){seed=11;cx.fillStyle=`rgba(243,237,230,${.5*st})`;for(let i=0;i<60;i++){const x=rnd()*W,y=rnd()*H*.6,tw=RM.matches?1:.6+.4*Math.sin(ts/1400+i);cx.globalAlpha=st*tw*.7;cx.fillRect(x,y,1.2,1.2)}cx.globalAlpha=1}
+  clouds.forEach(c=>{if(!RM.matches)c.x=(c.x+c.v*16)%1.4;const a=.03+heavy*.13;if(a<.035)return;const x=(c.x-.2)*W,y=c.y*H,s=c.s*Math.max(W,500)*.35;
+    cx.fillStyle=`rgba(220,170,170,${a})`;cx.beginPath();cx.ellipse(x,y,s,s*.22,0,0,7);cx.ellipse(x+s*.35,y-s*.1,s*.5,s*.2,0,0,7);cx.fill()});
+  const br=RM.matches?1:1+.035*Math.sin(ts/1000*Math.PI*2/6);
+  const arr=[...nodes.values()];
+  arr.forEach(n=>{const a=anchors[n.cat];if(!a)return;n.vx+=(a.x-n.x)*.0016;n.vy+=(a.y-n.y)*.0016});
+  for(let i=0;i<arr.length;i++)for(let j=i+1;j<arr.length;j++){const p=arr[i],q=arr[j],dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy)||1,m=(p.r+q.r)*1.08;if(d<m){const f=(m-d)/d*.06;p.vx-=dx*f;p.vy-=dy*f;q.vx+=dx*f;q.vy+=dy*f}}
+  arr.forEach(n=>{n.vx*=.9;n.vy*=.9;n.x+=n.vx;n.y+=n.vy;const age=Math.min(1,(ts-n.born)/900),r=n.r*br*(age<1?.4+.6*age:1),col=CATS[n.cat].c;
+    const gr=cx.createRadialGradient(n.x-r*.3,n.y-r*.35,r*.1,n.x,n.y,r*1.6);gr.addColorStop(0,col);gr.addColorStop(.55,col+'cc');gr.addColorStop(1,col+'00');
+    cx.fillStyle=gr;cx.beginPath();cx.arc(n.x,n.y,r*1.6,0,7);cx.fill()});
+  cx.font='500 13px Manrope,system-ui';cx.textAlign='center';
+  for(const k in anchors){const a=anchors[k],ns=arr.filter(n=>n.cat===k);if(!ns.length)continue;let my=0,mx=0;ns.forEach(n=>{my=Math.max(my,n.y+n.r);mx+=n.x});
+    cx.fillStyle='rgba(243,237,230,.55)';cx.fillText(CATS[k].n,mx/ns.length,my+20)}
+  requestAnimationFrame(frame);
+}
+addEventListener('resize',resize);
+cv.addEventListener('click',ev=>{let best=null,bd=1e9;for(const n of nodes.values()){const d=Math.hypot(n.x-ev.clientX,n.y-ev.clientY);if(d<bd){bd=d;best=n}}
+  const tip=$('tip');if(!best||bd>90){tip.style.opacity=0;return}
+  const M=allE().filter(e=>mkey(e.t)===mkey(Date.now())&&e.cat===best.cat);
+  tip.textContent=`${CATS[best.cat].n} · ${fU(sum(M))} · ${M.length} time${M.length>1?'s':''}   —   ${best.e.note||'unnamed'} ${fU(best.e.usd)}`;
+  tip.style.left=Math.min(W-150,Math.max(150,ev.clientX))+'px';tip.style.top=ev.clientY+'px';tip.style.opacity=1;clearTimeout(tip.h);tip.h=setTimeout(()=>tip.style.opacity=0,2600)});
+
+// ---------- UI ----------
+let insList=[],insI=0;
+function render(){
+  const E=allE(),M=E.filter(e=>mkey(e.t)===mkey(Date.now())),t=sum(M);
+  $('tUsd').textContent=fU(t);$('tLbp').textContent=fL(t*rate());
+  $('tMon').textContent=MON[new Date().getMonth()]+(isDemo()?' · example':'');
+  insList=insights();insI=0;showIns();layout();cards();
+}
+function showIns(){const el=$('ins');if(isDemo()){el.innerHTML='These lights are examples. They fade with your first entry.<small>type below</small>';return}
+  if(!insList.length){el.textContent='Breathe. Insights appear as your month fills in.';return}
+  const x=insList[insI%insList.length];el.innerHTML=esc(x[1])+(x[2]?`<small>${esc(x[2])}</small>`:'')+(insList.length>1?`<small>${insI%insList.length+1}/${insList.length}</small>`:'')}
+$('ins').onclick=()=>{insI++;const el=$('ins');el.style.opacity=0;setTimeout(()=>{showIns();el.style.opacity=1},250)};
+let tt;const toast=m=>{const t=$('toast');t.textContent=m;t.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>t.style.opacity=0,4500)};
+const buzz=()=>{try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}};
+
+function cards(){
+  const box=$('cards'),now=Date.now();let h='';
+  const due=Object.entries(S.wants).find(([,w])=>!w.done&&now-w.t>=2*DAY);
+  if(due){const[id,w]=due;h=`<div class="card"><p>Two days ago you wanted <b>${esc(w.note||'something')}</b> for ${fU(w.usd)}. Still want it?</p><div class="row"><button class="btn pri" data-w="buy" data-id="${id}">Bought it</button><button class="btn" data-w="go" data-id="${id}">Let it go</button><button class="btn ghost" data-w="later" data-id="${id}">Ask later</button></div></div>`}
+  else if(!isDemo()&&S.settings.lastAsk!==todayKey()){
+    const c=Object.entries(S.entries).filter(([,e])=>e.worth===undefined&&now-e.t>2*DAY&&now-e.t<14*DAY&&e.usd>=2);
+    if(c.length){const[id,e]=c[Math.floor(Math.random()*c.length)];const wd=new Date(e.t).toLocaleDateString('en-US',{weekday:'long'});
+      h=`<div class="card"><p>${esc(e.note||'That purchase')}, ${fU(e.usd)}, on ${wd}. <b>Worth it?</b></p><div class="row"><button class="btn pri" data-r="1" data-id="${id}">Worth it</button><button class="btn" data-r="0" data-id="${id}">Not really</button><button class="btn ghost" data-r="x">Skip</button></div></div>`}}
+  box.innerHTML=h;
+}
+$('cards').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const id=b.dataset.id;
+  if(b.dataset.r!==undefined){if(b.dataset.r!=='x'){put('e',id,{...S.entries[id],worth:b.dataset.r==='1'});toast('Noted. This is how it learns what you regret.')}setS('lastAsk',todayKey());render();return}
+  const w=S.wants[id];if(!w)return;
+  if(b.dataset.w==='buy'){addEntry({parts:w.parts,note:w.note,back:0});put('w',id,{...w,done:'bought'})}
+  else if(b.dataset.w==='go'){put('w',id,{...w,done:'let go'});setS('saved',(S.settings.saved||0)+w.usd);toast(`Let go. ${fU(w.usd)} stays with you.`)}
+  else put('w',id,{...w,t:Date.now()-DAY});
+  render()};
+
+function addEntry(p){
+  const r=rate(),usd=p.parts.reduce((s,x)=>s+toUsd(x,r),0),t=Date.now()-p.back*DAY,cat=classify(p.note),id=uid();
+  if(isDemo()){demo=null;nodes.clear()}
+  put('e',id,{t,note:p.note,parts:p.parts,usd,rate:r,cat});buzz();
+  toast(`${p.note||'Saved'} · ${CATS[cat].n} · ${fU(usd)}${p.parts.some(x=>x.c==='LBP')?' ('+p.parts.filter(x=>x.c==='LBP').map(x=>fL(x.v)).join(' + ')+')':''}${p.back?' · yesterday':''}`);
+  render();
+}
+const last=()=>Object.entries(S.entries).sort((a,b)=>b[1].t-a[1].t)[0];
+
+$('f').onsubmit=ev=>{ev.preventDefault();const q=$('q'),v=q.value.trim();if(!v)return;q.value='';
+  const lw=v.toLowerCase();let m;
+  if(/^(undo|oops)$/.test(lw)){const l=last();if(l){del('e',l[0]);toast(`Removed ${l[1].note||'last entry'}.`);render()}return}
+  if(m=lw.match(/^(oops|fix)\s+(.+)$/)){const l=last(),p=parse(m[2]);if(l&&p.parts.length){const e=l[1],usd=p.parts.reduce((s,x)=>s+toUsd(x,e.rate),0);put('e',l[0],{...e,parts:p.parts,usd,note:p.note||e.note,cat:p.note?classify(p.note):e.cat});toast(`Fixed: ${p.note||e.note} is now ${fU(usd)}.`);render()}return}
+  if(m=lw.match(/^rate\s+([\d.,]+k?)$/)){let r=parseFloat(m[1].replace(/,/g,''));if(/k$/.test(m[1]))r*=1000;if(r>1000){setS('rate',r);toast(`Rate set: $1 = ${r.toLocaleString('en-US')} LBP.`);render()}return}
+  if(/^(help|\?)$/.test(lw)){openSheet('help');return}
+  if(m=v.match(/^want\s+(.+)$/i)){const p=parse(m[1]);if(p.parts.length){const id=uid(),usd=p.parts.reduce((s,x)=>s+toUsd(x,rate()),0);put('w',id,{t:Date.now(),note:p.note,parts:p.parts,usd});toast(`Parked: ${p.note||'it'} waits 48 hours. If you still want it then, buy it.`);buzz()}return}
+  if(/\sor\s/i.test(v)){const[a,b]=v.split(/\s+or\s+/i).map(s=>parse(s).parts[0]);
+    if(a&&b&&a.c!==b.c){const u=a.c==='USD'?a:b,l=a.c==='USD'?b:a,lu=l.v/rate(),d=Math.abs(u.v-lu);
+      toast(d<.05?'Same either way.':lu<u.v?`Pay in lira, you save ${fU(d)}. Their rate is ${Math.round(l.v/u.v).toLocaleString('en-US')}.`:`Pay in dollars, you save ${fU(d)}. Their rate is ${Math.round(l.v/u.v).toLocaleString('en-US')}.`);return}}
+  const p=parse(v);if(!p.parts.length){toast('Start with an amount, like 5 coffee or 300k manoushe.');return}
+  addEntry(p);
+};
+
+// ---------- sheet ----------
+function openSheet(focus){
+  const E=Object.entries(S.entries).sort((a,b)=>b[1].t-a[1].t),mk=mkey(Date.now()),M=E.filter(([,e])=>mkey(e.t)===mk);
+  let h='<h2>This month</h2>';
+  if(!M.length)h+='<p class="muted">Nothing yet. Type an amount and a word below, like <b>5 coffee</b>.</p>';
+  let ld='';M.forEach(([id,e])=>{const d=new Date(e.t).toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'});if(d!==ld){h+=`<div class="day">${d}</div>`;ld=d}
+    const lb=e.parts.filter(p=>p.c==='LBP');
+    h+=`<div class="ent"><div class="n">${esc(e.note||'—')}<button class="chip" style="background:${CATS[e.cat].c}" data-c="${id}" aria-label="Change kind">${CATS[e.cat].n}</button>${e.worth===false?' <span class="muted">regretted</span>':''}</div><div class="a">${fU(e.usd)}${lb.length?`<small>${lb.map(p=>fL(p.v)).join(' + ')}</small>`:''}</div><button class="x" data-d="${id}" aria-label="Delete">×</button></div>`});
+  const older=E.length-M.length;if(older)h+=`<p class="muted">${older} older entr${older>1?'ies':'y'} kept for patterns.</p>`;
+  const W_=Object.entries(S.wants).filter(([,w])=>!w.done);
+  h+='<h2>Wait room</h2>'+(W_.length?W_.map(([id,w])=>{const hrs=Math.max(0,48-(Date.now()-w.t)/36e5);return`<div class="ent"><div class="n">${esc(w.note||'something')} <span class="muted">${hrs>0?Math.ceil(hrs)+'h left':'ready to decide'}</span></div><div class="a">${fU(w.usd)}</div><button class="x" data-wd="${id}" aria-label="Remove">×</button></div>`}).join(''):'<p class="muted">Empty. Type <b>want 80 shoes</b> instead of buying on impulse.</p>')+(S.settings.saved?`<p>Saved by waiting: <b>${fU(S.settings.saved)}</b></p>`:'');
+  const fx=fixed();if(fx.length)h+='<h2>Fixed costs it found</h2>'+fx.map(x=>`<div class="ent"><div class="n">${esc(x.note)}</div><div class="a">${fU(x.usd)}/mo</div><span></span></div>`).join('');
+  h+=`<h2>Exchange rate</h2><div class="field"><span>$1 =</span><input id="rt" inputmode="numeric" value="${rate()}" size="9" aria-label="Lira per dollar"><span>LBP</span><button class="btn" id="rtS">Save</button></div>`;
+  h+=`<h2 id="hh">How to write</h2><div class="help">
+<code>5 coffee</code><span>small numbers are dollars</span>
+<code>300k manoushe</code><span>k, m or big numbers are lira</span>
+<code>10$ + 200k groceries</code><span>paid partly in each</span>
+<code>yesterday 20 taxi</code><span>log it on yesterday</span>
+<code>want 80 shoes</code><span>park an impulse for 48 hours</span>
+<code>20$ or 1.9m</code><span>tells you the cheaper way to pay</span>
+<code>oops 15</code><span>fix the last amount</span>
+<code>undo</code><span>remove the last entry</span>
+<code>rate 89500</code><span>update the dollar rate</span></div>
+<p class="muted">Tap a coloured label to change its kind. Exhale remembers it for that word next time.</p>`;
+  h+=`<h2>Backup</h2><p class="muted">Your money stays only on this phone. Save a backup file now and then (Files, Drive or iCloud).</p><div class="row"><button class="btn pri" id="bf">Save backup file</button><button class="btn" id="bk">Copy as text</button><button class="btn ghost" id="rs">Restore</button></div><div id="rsBox" hidden><p class="muted">Pick a backup file, or paste backup text.</p><input type="file" id="rsF" accept=".json,application/json,text/plain"><textarea id="rsT" placeholder="Paste a backup here"></textarea><button class="btn pri" id="rsGo">Restore</button></div>
+<p class="note">${(S.settings.lastBackup?'Last backup: '+new Date(S.settings.lastBackup).toLocaleDateString('en-US',{month:'short',day:'numeric'})+'. ':'')+Object.keys(S.entries).length} entries on this phone.</p><div class="row" style="justify-content:center"><button class="btn pri" id="cl">Close</button></div>`;
+  $('paneIn').innerHTML=h;$('sheet').classList.add('on');
+  if(focus==='help')setTimeout(()=>$('hh').scrollIntoView(),50);
+}
+$('open').onclick=()=>openSheet();
+$('sheet').onclick=ev=>{const t=ev.target;if(t.id==='sheet'||t.id==='cl'){$('sheet').classList.remove('on');return}
+  const b=t.closest('button');if(!b)return;
+  if(b.dataset.c){const e=S.entries[b.dataset.c],nc=CK[(CK.indexOf(e.cat)+1)%CK.length];put('e',b.dataset.c,{...e,cat:nc});const k=norm(e.note);if(k)setS('learn',{...S.settings.learn,[k]:nc});openSheet();render()}
+  else if(b.dataset.d){del('e',b.dataset.d);openSheet();render()}
+  else if(b.dataset.wd){del('w',b.dataset.wd);openSheet();render()}
+  else if(b.id==='rtS'){const r=parseFloat($('rt').value.replace(/,/g,''));if(r>1000){setS('rate',r);toast('Rate saved.');render()}}
+  else if(b.id==='bk'){navigator.clipboard.writeText(JSON.stringify(S)).then(()=>{b.textContent='Copied. Paste it into Notes.';setS('lastBackup',Date.now())},()=>{b.textContent='Copy failed'})}
+  else if(b.id==='bf'){const bl=new Blob([JSON.stringify(S)],{type:'application/json'}),f='exhale-backup-'+todayKey()+'.json',file=new File([bl],f,{type:'application/json'});
+    const done=()=>{setS('lastBackup',Date.now());b.textContent='Saved'};
+    if(navigator.canShare&&navigator.canShare({files:[file]}))navigator.share({files:[file],title:'Exhale backup'}).then(done,()=>{});
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=f;document.body.appendChild(a);a.click();a.remove();done()}}
+  else if(b.id==='rs'){$('rsBox').hidden=false}
+  else if(b.id==='rsGo'){const fi=$('rsF').files[0];if(fi&&!$('rsT').value){fi.text().then(t=>{$('rsT').value=t;b.click()});return}try{const o=JSON.parse($('rsT').value);if(!o.entries)throw 0;Object.entries(o.entries).forEach(([k,v])=>put('e',k,v));Object.entries(o.wants||{}).forEach(([k,v])=>put('w',k,v));if(o.settings)put('s',0,{...S.settings,...o.settings});b.textContent='Restored';render()}catch(e){b.textContent='That is not a backup'}}
+};
+addEventListener('keydown',e=>{if(e.key==='Escape')$('sheet').classList.remove('on')});
+
+// ---------- boot ----------
+resize();render();requestAnimationFrame(frame);
+// offline + keep data safe from the browser cleaning it
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+// install hint, only when opened in the browser (not as the installed app)
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+let deferred=null;
+const instCard=html=>{if(standalone||S.settings.noInstall)return;$('inst').innerHTML=`<div class="card">${html}</div>`};
+$('inst').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;
+  if(b.id==='iGo'&&deferred){deferred.prompt();deferred.userChoice.finally(()=>{$('inst').innerHTML=''})}
+  if(b.id==='iNo'){setS('noInstall',true);$('inst').innerHTML=''}};
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;instCard('<p><b>Install Exhale</b> on your phone. Own icon, full screen, works offline.</p><div class="row"><button class="btn pri" id="iGo">Install</button><button class="btn ghost" id="iNo">Not now</button></div>')});
+if(ios&&!standalone)instCard('<p><b>Install Exhale:</b> tap the Share button in Safari, then <b>Add to Home Screen</b>.</p><div class="row"><button class="btn ghost" id="iNo">Got it</button></div>');
+// a gentle nudge once a month to save a backup
+if(!isDemo()&&Date.now()-(S.settings.lastBackup||S.settings.firstUse||Date.now())>30*DAY)setTimeout(()=>toast('It has been a month. Save a backup from the menu.'),1500);
+if(!S.settings.firstUse)setS('firstUse',Date.now());
+}
+</script>
+</body>
+</html>

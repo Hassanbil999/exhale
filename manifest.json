@@ -1,0 +1,16 @@
+{
+  "name": "Exhale",
+  "short_name": "Exhale",
+  "description": "Type one line, breathe out. A calm money log for dollars and lira.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#16121c",
+  "theme_color": "#16121c",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
